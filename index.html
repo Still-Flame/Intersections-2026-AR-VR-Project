@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sensory City: AR exhibit</title>
+  <link rel="stylesheet" href="css/exhibit.css">
+
+  <!-- Local copies so the exhibit doesn't depend on venue wifi.
+       Tested: MindAR 1.2.5 with A-Frame 1.8.0. If tracking misbehaves on a phone, swap in A-Frame 1.5.0,
+       the version MindAR was built against: https://aframe.io/releases/1.5.0/aframe.min.js -->
+  <script src="vendor/aframe-1.8.0.min.js"></script>
+  <script src="vendor/mindar-image-aframe-1.2.5.prod.js"></script>
+
+  <script src="js/locations.js"></script>
+  <script src="js/placeholders.js"></script>
+  <script src="js/ar.js"></script>
+</head>
+<body>
+  <div id="loading">Opening the camera&hellip;</div>
+
+  <div id="scanning" class="hidden">
+    <div class="frame"></div>
+    <div class="incut">Point your camera at a map on the floor</div>
+  </div>
+
+  <div id="ar-error">
+    <div class="incut">The camera could not start. Open this page over HTTPS and allow camera access.</div>
+  </div>
+
+  <div id="caption"></div>
+  <!-- The A-Frame scene is built from js/locations.js by js/ar.js -->
+</body>
+</html>

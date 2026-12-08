@@ -1,0 +1,4 @@
+Drop the Tripo exports here:
+  model.glb  the tower, shown in AR
+  walk.glb   the esplanade slice, shown on walk.html
+Until they exist, placeholders are drawn.

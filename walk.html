@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <title>Walkthrough</title>
+  <link rel="stylesheet" href="css/exhibit.css">
+
+  <script src="vendor/aframe-1.8.0.min.js"></script>
+
+  <script src="js/locations.js"></script>
+  <script src="js/placeholders.js"></script>
+  <script src="js/walk.js"></script>
+</head>
+<body>
+  <div id="start">
+    <h1 id="start-title"></h1>
+    <p>Move with the stick under your left thumb. Turn your phone to look around.</p>
+    <button id="start-btn" class="incut" disabled>Loading&hellip;</button>
+  </div>
+
+  <button id="hud-back" class="incut">&larr; Back to the map</button>
+  <div id="hud-title"></div>
+
+  <div id="joystick"><div class="base"></div><div class="knob"></div></div>
+  <!-- The A-Frame scene is built from js/locations.js by js/walk.js -->
+</body>
+</html>

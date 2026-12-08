@@ -1,0 +1,315 @@
+/*
+  AR page: builds one MindAR image target per location from js/locations.js.
+  Each target shows the location's model standing on the floor map, plus an
+  "Enter" button that lives in the 3D scene, always faces the camera, and keeps
+  itself in the upper-right quadrant of the screen so it never covers the model.
+*/
+(function () {
+  const THREE = AFRAME.THREE;
+  const CFG = window.EXHIBIT;
+  const UNITS_PER_METRE = 1 / CFG.targetWidthMeters; // MindAR: target width = 1 unit
+  const BUTTON_ASPECT = 2.6; // width / height of the Enter button
+
+  /* ------------------------------------------------------------------ */
+  /* exhibit-model: loads a .glb (or a placeholder) and sizes it          */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerComponent("exhibit-model", {
+    schema: {
+      src: { type: "string" },
+      placeholder: { type: "string", default: "generic" },
+      height: { type: "number", default: 1 },      // in target units
+      maxFootprint: { type: "number", default: 0.9 } // widest the base may get, in target units
+    },
+
+    init() {
+      this.el.addEventListener("model-loaded", () => this.fit(this.el.getObject3D("mesh")));
+      this.el.addEventListener("model-error", () => this.usePlaceholder());
+      fileExists(this.data.src).then((ok) => {
+        if (ok) this.el.setAttribute("gltf-model", this.data.src);
+        else this.usePlaceholder();
+      });
+    },
+
+    usePlaceholder() {
+      const build = window.EXHIBIT_PLACEHOLDERS[this.data.placeholder] || window.EXHIBIT_PLACEHOLDERS.generic;
+      const obj = build();
+      this.el.setObject3D("mesh", obj);
+      this.fit(obj);
+    },
+
+    // Scale to the requested height, stand it on the floor, centre it on the target.
+    fit(obj) {
+      const box = localBox(obj);
+      const size = box.getSize(new THREE.Vector3());
+      // Tall as asked, unless that makes the base spill far past the printed map.
+      const s = Math.min(this.data.height / (size.y || 1), this.data.maxFootprint / (Math.max(size.x, size.z) || 1));
+      obj.scale.multiplyScalar(s);
+      box.copy(localBox(obj));
+      const centre = box.getCenter(new THREE.Vector3());
+      obj.position.x -= centre.x;
+      obj.position.z -= centre.z;
+      obj.position.y -= box.min.y;
+      obj.traverse((o) => {
+        if (o.isMesh) o.frustumCulled = false; // tall models leave the frustum while still partly visible
+      });
+      this.el.modelHeight = size.y * s;
+      this.el.emit("exhibit-model-ready");
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* billboard-button: canvas-drawn incut button that faces the camera     */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerComponent("billboard-button", {
+    schema: {
+      label: { type: "string", default: "Enter" },
+      href: { type: "string" },
+      model: { type: "selector" },
+      // Where the button settles on screen, in normalised device coords (-1..1, y up).
+      // Upper-right quadrant, slightly off its centre towards the middle of the screen.
+      screenX: { type: "number", default: 0.42 },
+      screenY: { type: "number", default: 0.36 },
+      // Button height as a fraction of the screen height.
+      screenHeight: { type: "number", default: 0.062 },
+      follow: { type: "number", default: 0.14 } // 0..1, how quickly it catches up
+    },
+
+    init() {
+      this.camera = null;
+      this.ready = false;
+      this.v = {
+        target: new THREE.Vector3(),
+        cam: new THREE.Vector3(),
+        fwd: new THREE.Vector3(),
+        ray: new THREE.Vector3(),
+        want: new THREE.Vector3(),
+        local: new THREE.Vector3(),
+        q: new THREE.Quaternion(),
+        pq: new THREE.Quaternion()
+      };
+      this.buildMesh();
+      this.el.classList.add("clickable");
+      this.el.addEventListener("click", () => this.activate());
+    },
+
+    async buildMesh() {
+      const aspect = BUTTON_ASPECT;
+      const tex = await drawIncutButton(this.data.label, 1024, Math.round(1024 / aspect));
+      const material = new THREE.MeshBasicMaterial({
+        map: tex,
+        transparent: true,
+        depthTest: false,   // always drawn over the model
+        depthWrite: false,
+        toneMapped: false
+      });
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(aspect, 1), material);
+      mesh.renderOrder = 999;
+      this.el.setObject3D("mesh", mesh);
+      this.ready = true;
+    },
+
+    activate() {
+      // Only react while the target is in view.
+      const anchor = this.el.closest("[mindar-image-target]");
+      if (anchor && !anchor.object3D.visible) return;
+      const sys = this.el.sceneEl.systems["mindar-image-system"];
+      try { sys && sys.stop(); } catch (e) { /* camera already released */ }
+      window.location.href = this.data.href;
+    },
+
+    tick() {
+      if (!this.ready) return;
+      const anchorEl = this.el.closest("[mindar-image-target]");
+      if (anchorEl && !anchorEl.object3D.visible) { this.placed = false; return; }
+      const camEl = this.el.sceneEl.camera && this.el.sceneEl.camera.el;
+      if (!camEl) return;
+      const cam = this.el.sceneEl.camera;
+      const v = this.v;
+      const obj = this.el.object3D;
+
+      // 1. Natural spot: beside the upper part of the model, on the camera's right.
+      const model = this.data.model;
+      model.object3D.getWorldPosition(v.target);
+      const h = (model.modelHeight || 1) * worldScaleOf(model.object3D);
+      cam.getWorldPosition(v.cam);
+      cam.getWorldDirection(v.fwd);
+      const up = new THREE.Vector3(0, 1, 0).applyQuaternion(cam.getWorldQuaternion(v.q));
+      const right = new THREE.Vector3().crossVectors(v.fwd, up).normalize();
+      v.want.copy(v.target).addScaledVector(up, h * 0.7).addScaledVector(right, h * 0.45);
+
+      // 2. Keep it inside the upper-right quadrant: project, clamp, unproject at the same depth.
+      const ndc = v.want.clone().project(cam);
+      const depth = Math.max(0.05, v.ray.subVectors(v.want, v.cam).dot(v.fwd));
+      // Keep the whole button on screen: half its width in NDC, plus a small margin.
+      const halfW = (this.data.screenHeight * BUTTON_ASPECT) / cam.aspect + 0.04;
+      const nx = clamp(lerp(ndc.x, this.data.screenX, 0.6), Math.min(0.12 + halfW, 0.6), 0.98 - halfW);
+      const ny = clamp(lerp(ndc.y, this.data.screenY, 0.6), 0.14, 0.7);
+      v.ray.set(nx, ny, 0.5).unproject(cam).sub(v.cam).normalize();
+      v.want.copy(v.cam).addScaledVector(v.ray, depth / Math.max(0.2, v.ray.dot(v.fwd)));
+
+      // 3. Smooth follow, then convert world position to the parent's space.
+      const parent = obj.parent;
+      parent.updateMatrixWorld();
+      v.local.copy(v.want);
+      parent.worldToLocal(v.local);
+      if (!isFinite(v.local.x + v.local.y + v.local.z)) return;
+      if (!this.placed || obj.position.distanceTo(v.local) > 50) obj.position.copy(v.local);
+      else obj.position.lerp(v.local, this.data.follow);
+      this.placed = true;
+
+      // 4. Face the camera.
+      parent.getWorldQuaternion(v.pq).invert();
+      obj.quaternion.copy(v.pq.multiply(cam.getWorldQuaternion(v.q)));
+
+      // 5. Constant on-screen size.
+      const worldH = 2 * depth * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * this.data.screenHeight;
+      obj.scale.setScalar(worldH / worldScaleOf(parent));
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* contact-shadow: soft dark disc under the model to ground it           */
+  /* ------------------------------------------------------------------ */
+  AFRAME.registerComponent("contact-shadow", {
+    schema: { size: { type: "number", default: 1 }, opacity: { type: "number", default: 0.45 } },
+    init() {
+      const c = document.createElement("canvas");
+      c.width = c.height = 128;
+      const g = c.getContext("2d");
+      const grd = g.createRadialGradient(64, 64, 4, 64, 64, 64);
+      grd.addColorStop(0, "rgba(0,0,0,1)");
+      grd.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 128, 128);
+      const m = new THREE.Mesh(
+        new THREE.PlaneGeometry(this.data.size, this.data.size),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, opacity: this.data.opacity, depthWrite: false })
+      );
+      m.rotation.x = -Math.PI / 2;
+      m.position.y = 0.002;
+      this.el.setObject3D("mesh", m);
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* helpers                                                               */
+  /* ------------------------------------------------------------------ */
+  // Bounding box in the object's parent space, ignoring whatever the target anchor is doing.
+  function localBox(obj) {
+    const parent = obj.parent;
+    if (parent) parent.remove(obj);
+    obj.updateMatrixWorld(true);
+    const box = new THREE.Box3().setFromObject(obj);
+    if (parent) parent.add(obj);
+    return box;
+  }
+  window.EXHIBIT_localBox = localBox;
+
+  function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function worldScaleOf(o) { const s = new THREE.Vector3(); o.getWorldScale(s); return s.y || 1; }
+
+  async function fileExists(url) {
+    if (!url) return false;
+    try {
+      const r = await fetch(url, { method: "HEAD", cache: "no-store" });
+      return r.ok && !/text\/html/.test(r.headers.get("content-type") || "");
+    } catch (e) { return false; }
+  }
+
+  // Draws the incut button (thin white stroke, soot fill, serif label) to a texture.
+  async function drawIncutButton(label, w, h) {
+    try { await document.fonts.load(`500 ${Math.round(h * 0.5)}px "Cormorant Garamond"`); } catch (e) {}
+    const c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    const g = c.getContext("2d");
+    const cut = h * 0.26;
+    const lw = Math.max(3, h * 0.022);
+    const inset = lw / 2 + 2;
+    const path = () => {
+      const x0 = inset, y0 = inset, x1 = w - inset, y1 = h - inset;
+      g.beginPath();
+      g.moveTo(x0 + cut, y0);
+      g.lineTo(x1 - cut, y0);
+      g.lineTo(x1, y0 + cut);
+      g.lineTo(x1, y1 - cut);
+      g.lineTo(x1 - cut, y1);
+      g.lineTo(x0 + cut, y1);
+      g.lineTo(x0, y1 - cut);
+      g.lineTo(x0, y0 + cut);
+      g.closePath();
+    };
+    path();
+    g.fillStyle = "rgba(18,17,16,0.94)";
+    g.fill();
+    g.lineWidth = lw;
+    g.strokeStyle = "#f4f1ea";
+    g.stroke();
+    g.fillStyle = "#f4f1ea";
+    g.textAlign = "center";
+    g.textBaseline = "middle";
+    g.font = `500 ${Math.round(h * 0.5)}px "Cormorant Garamond", Georgia, serif`;
+    if ("letterSpacing" in g) g.letterSpacing = `${Math.round(h * 0.02)}px`;
+    g.fillText(label, w / 2, h / 2 + h * 0.03);
+    const tex = new THREE.CanvasTexture(c);
+    if ("colorSpace" in tex) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  }
+
+  /* ------------------------------------------------------------------ */
+  /* build the scene from the config                                       */
+  /* ------------------------------------------------------------------ */
+  function buildScene() {
+    const scene = document.createElement("a-scene");
+    scene.setAttribute(
+      "mindar-image",
+      `imageTargetSrc: ${CFG.targetsFile}; maxTrack: ${CFG.maxTrack}; uiScanning: #scanning; uiLoading: #loading; uiError: #ar-error; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 8; warmupTolerance: 3`
+    );
+    scene.setAttribute("renderer", "colorManagement: true; physicallyCorrectLights: true; antialias: true");
+    scene.setAttribute("vr-mode-ui", "enabled: false");
+    scene.setAttribute("device-orientation-permission-ui", "enabled: false");
+    scene.setAttribute("gltf-model", "dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.6/");
+
+    scene.innerHTML = `
+      <a-camera position="0 0 0" look-controls="enabled: false"
+                cursor="rayOrigin: mouse; fuse: false" raycaster="objects: .clickable; far: 10000"></a-camera>
+      <a-entity light="type: hemisphere; color: #fff6e8; groundColor: #3a3530; intensity: 1.6"></a-entity>
+      <a-entity light="type: directional; color: #ffffff; intensity: 2.2" position="0.6 1 0.8"></a-entity>`;
+
+    for (const loc of CFG.locations) {
+      const ar = loc.ar;
+      const hUnits = ar.heightMeters * UNITS_PER_METRE;
+      const footUnits = (ar.maxFootprintMeters || CFG.targetWidthMeters * 0.9) * UNITS_PER_METRE;
+      const [ox, oy, oTop] = (ar.offsetMeters || [0, 0, 0]).map((m) => m * UNITS_PER_METRE);
+
+      const anchor = document.createElement("a-entity");
+      anchor.setAttribute("mindar-image-target", `targetIndex: ${loc.targetIndex}`);
+      anchor.dataset.loc = loc.id;
+      // rotation 90 on X turns the image plane into a floor: inside the rig, +Y points up from the floor
+      anchor.innerHTML = `
+        <a-entity class="floor-rig" rotation="90 0 0">
+          <a-entity contact-shadow="size: 1.1; opacity: 0.4"></a-entity>
+          <a-entity id="model-${loc.id}" position="${ox} ${oy} ${-oTop}" rotation="0 ${ar.yawDeg || 0} 0"
+                    exhibit-model="src: ${ar.model}; placeholder: ${ar.placeholder}; height: ${hUnits}; maxFootprint: ${footUnits}"></a-entity>
+          <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}; model: #model-${loc.id}"></a-entity>
+        </a-entity>`;
+
+      anchor.addEventListener("targetFound", () => showCaption(loc));
+      anchor.addEventListener("targetLost", hideCaption);
+      scene.appendChild(anchor);
+    }
+    document.body.appendChild(scene);
+  }
+
+  const caption = () => document.getElementById("caption");
+  function showCaption(loc) {
+    caption().innerHTML = `${loc.name}<small>${loc.subtitle || ""}</small>`;
+    caption().classList.add("show");
+  }
+  function hideCaption() { caption().classList.remove("show"); }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildScene);
+  else buildScene();
+})();

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Compile floor targets</title>
+  <link rel="stylesheet" href="../css/exhibit.css">
+  <style>
+    html, body { overflow: auto; background: #121110; }
+    main { max-width: 640px; margin: 0 auto; padding: 32px 20px; line-height: 1.45; font-size: 1.1rem; }
+    h1 { font-weight: 500; margin: 0 0 8px; }
+    ol { padding-left: 1.2em; }
+    #list li { margin: 4px 0; }
+    #status { font-style: italic; min-height: 1.5em; }
+    input[type=file] { color: var(--ink); font-family: var(--serif); margin: 12px 0; }
+    .row { display: flex; gap: 12px; flex-wrap: wrap; margin-top: 16px; }
+  </style>
+</head>
+<body>
+<main>
+  <h1>Compile floor targets</h1>
+  <p>Pick every target image at once. They are compiled in alphabetical order of file name, so start names with
+     <code>00_</code>, <code>01_</code> and so on. A location's number is its <code>targetIndex</code> in <code>js/locations.js</code>.</p>
+  <input id="files" type="file" accept="image/*" multiple>
+  <ol id="list" start="0"></ol>
+  <div class="row">
+    <button id="go" class="incut" disabled>Compile</button>
+    <a id="save" class="incut" style="display:none; text-decoration:none" download="targets.mind">Save targets.mind</a>
+  </div>
+  <p id="status"></p>
+  <p>Save the file as <code>assets/targets/targets.mind</code>, replacing the old one.</p>
+</main>
+<script type="module">
+  import { Compiler } from "./mindar/mindar-image.prod.js";
+  const $ = (id) => document.getElementById(id);
+  let files = [];
+  $("files").addEventListener("change", (e) => {
+    files = [...e.target.files].sort((a, b) => a.name.localeCompare(b.name));
+    $("list").innerHTML = files.map((f) => `<li>${f.name}</li>`).join("");
+    $("go").disabled = !files.length;
+  });
+  $("go").addEventListener("click", async () => {
+    $("go").disabled = true;
+    const imgs = await Promise.all(files.map((f) => new Promise((res, rej) => {
+      const i = new Image(); i.onload = () => res(i); i.onerror = rej; i.src = URL.createObjectURL(f);
+    })));
+    const compiler = new Compiler();
+    await compiler.compileImageTargets(imgs, (p) => { $("status").textContent = `Compiling: ${p.toFixed(0)}%`; });
+    const data = await compiler.exportData();
+    $("save").href = URL.createObjectURL(new Blob([data]));
+    $("save").style.display = "inline-flex";
+    $("status").textContent = `Done: ${files.length} target(s).`;
+    $("go").disabled = false;
+  });
+</script>
+</body>
+</html>
