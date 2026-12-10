@@ -23,8 +23,10 @@ window.EXHIBIT = {
   // Printed width of each floor target, in metres. Must match the paper, or the models come out the wrong size.
   // The page picks the size from its address: index.html?print=a4 for testing on A4,
   // plain index.html for the exhibit on A3. ?print=0.25 sets any other width in metres.
-  // These widths match the PDFs in assets/targets/print/ (a square with a 10 mm margin).
-  printSizes: { a4: 0.19, a3: 0.277 },
+  // These widths match the PDFs in assets/targets/print/: each map fills its page apart from a 6 mm margin and a
+  // band of 10% of the page height for its name and credits. Buildings are portrait maps (198 x 255 mm on A4,
+  // 284 x 366 mm on A3). A location with a different page layout sets its own printSizes (see Howrah Bridge).
+  printSizes: { a4: 0.198, a3: 0.284 },
   defaultPrint: "a3",
 
   // Targets side by side: only one is tracked at a time, which keeps tracking stable.
@@ -67,13 +69,14 @@ window.EXHIBIT = {
       name: "Victoria Memorial Hall",
       subtitle: "Kolkata",
       ar: {
-        // Nehal's model, textured: marble walls and dome, terrace paving, flat roofs, bronze angel
-        model: "assets/locations/victoria-memorial/victoria_memorial_textured.glb",
+        // Nehal's model, textured, standing in its gardens: an aerial-photo garden plane 190 m across,
+        // with low-poly trees where the photo shows tree crowns and clipped hedges along the paths
+        model: "assets/locations/victoria-memorial/victoria_memorial_garden.glb",
         placeholder: "generic",
         heightMeters: 0.9,
-        maxFootprintMeters: 0.5,    // 128 m long with its terrace, so the length limit sets its size: about 22 cm tall
+        maxFootprintMeters: 0.74,   // the 190 m garden sets the size; the hall itself stays about 50 cm long and 22 cm tall
         yawDeg: 80.7,               // the model's long axis runs along z; this turns it east-west, as on the aerial map
-        offsetMeters: [0, 0, 0.007],
+        offsetTarget: [0.006, 0, 0.034], // building centre on the map, as fractions of the map width: 2 m east, 11 m north of centre
         enterLabel: "Enter"
       },
       walk: {
@@ -94,6 +97,7 @@ window.EXHIBIT = {
     {
       id: "howrah-bridge",
       targetIndex: 4,
+      printSizes: { a4: 0.283, a3: 0.408 },   // landscape page: 283 x 177 mm on A4, 408 x 255 mm on A3
       name: "Howrah Bridge",
       subtitle: "Kolkata",
       ar: {
@@ -138,9 +142,14 @@ window.EXHIBIT = {
 window.EXHIBIT.byId = (id) => window.EXHIBIT.locations.find((l) => l.id === id);
 
 // Work out the printed width from ?print= (a4, a3 or a number in metres), falling back to defaultPrint.
+// A location can override the widths with its own printSizes (for a different page layout).
 (function () {
   const cfg = window.EXHIBIT;
   const asked = (new URLSearchParams(location.search).get("print") || "").toLowerCase();
-  const width = cfg.printSizes[asked] || parseFloat(asked) || cfg.printSizes[cfg.defaultPrint];
-  cfg.targetWidthMeters = width;
+  cfg.printKey = cfg.printSizes[asked] ? asked : (parseFloat(asked) ? null : cfg.defaultPrint);
+  cfg.targetWidthFor = (loc) => {
+    if (!cfg.printKey) return parseFloat(asked);
+    return ((loc && loc.printSizes) || cfg.printSizes)[cfg.printKey];
+  };
+  cfg.targetWidthMeters = cfg.targetWidthFor(null);
 })();

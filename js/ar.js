@@ -284,9 +284,11 @@
 
     for (const loc of CFG.locations) {
       const ar = loc.ar;
-      const hUnits = ar.heightMeters * UNITS_PER_METRE;
-      const footUnits = (ar.maxFootprintMeters || CFG.targetWidthMeters * 0.9) * UNITS_PER_METRE;
-      const [ox, oy, oTop] = (ar.offsetMeters || [0, 0, 0]).map((m) => m * UNITS_PER_METRE);
+      const upm = 1 / CFG.targetWidthFor(loc);   // MindAR: this map's printed width = 1 unit
+      const hUnits = ar.heightMeters * upm;
+      const footUnits = (ar.maxFootprintMeters || CFG.targetWidthFor(loc) * 0.9) * upm;
+      // offsetTarget: fractions of the map width (same on every paper size); offsetMeters: metres on the print
+      const [ox, oy, oTop] = ar.offsetTarget ? ar.offsetTarget : (ar.offsetMeters || [0, 0, 0]).map((m) => m * upm);
 
       const anchor = document.createElement("a-entity");
       anchor.setAttribute("mindar-image-target", `targetIndex: ${loc.targetIndex}`);
