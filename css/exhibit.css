@@ -212,3 +212,6 @@ button.incut:active::before { background: #2a2826; }
 #start p { margin: 0; font-style: italic; opacity: 0.85; max-width: 30ch; }
 
 .a-enter-vr, .a-enter-ar, .a-orientation-modal { display: none !important; }
+
+/* While a model is being held in place with the map out of view, keep the "point at a map" overlay hidden. */
+body.holding #scanning { display: none !important; }

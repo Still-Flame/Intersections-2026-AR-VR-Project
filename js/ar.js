@@ -110,8 +110,8 @@
 
     activate() {
       // Only react while the target is in view.
-      const anchor = this.el.closest("[mindar-image-target]");
-      if (anchor && !anchor.object3D.visible) return;
+      const placed = this.el.closest("[world-hold]");
+      if (placed && !placed.object3D.visible) return;
       const sys = this.el.sceneEl.systems["mindar-image-system"];
       try { sys && sys.stop(); } catch (e) { /* camera already released */ }
       window.location.href = this.data.href;
@@ -119,8 +119,8 @@
 
     tick() {
       if (!this.ready) return;
-      const anchorEl = this.el.closest("[mindar-image-target]");
-      if (anchorEl && !anchorEl.object3D.visible) { this.placed = false; return; }
+      const placedEl = this.el.closest("[world-hold]");
+      if (placedEl && !placedEl.object3D.visible) { this.placed = false; return; }
       const camEl = this.el.sceneEl.camera && this.el.sceneEl.camera.el;
       if (!camEl) return;
       const cam = this.el.sceneEl.camera;
@@ -164,6 +164,101 @@
       // 5. Constant on-screen size.
       const worldH = 2 * depth * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * this.data.screenHeight;
       obj.scale.setScalar(worldH / worldScaleOf(parent));
+    }
+  });
+
+  /* ------------------------------------------------------------------ */
+  /* world-hold: keeps a model standing where its map is while the visitor */
+  /* walks round it, even when the camera loses sight of the map           */
+  /* ------------------------------------------------------------------ */
+  // MindAR keeps the camera still and moves the target instead, so a model parented to the target vanishes the
+  // moment the map leaves the frame. The model lives in this "held" entity instead. While the map is tracked it
+  // follows the target smoothly. When tracking drops, it stays put and the phone's gyroscope turns it back
+  // against the phone's own rotation, so it keeps standing on the same spot as the visitor turns. As soon as the
+  // map is seen again it glides back onto it. The gyroscope can't measure walking, so a long walk with the map
+  // out of view drifts until the map comes back into view.
+  const Gyro = { q: null };
+  (function () {
+    const zee = new THREE.Vector3(0, 0, 1), euler = new THREE.Euler(), qs = new THREE.Quaternion();
+    const back = new THREE.Quaternion(-Math.sqrt(0.5), 0, 0, Math.sqrt(0.5)); // camera looks out of the back
+    const d = THREE.MathUtils.degToRad;
+    const screenAngle = () => d((screen.orientation && screen.orientation.angle) || window.orientation || 0);
+    window.addEventListener("deviceorientation", (e) => {
+      if (e.alpha == null) return;
+      euler.set(d(e.beta), d(e.alpha), -d(e.gamma), "YXZ");
+      const q = new THREE.Quaternion().setFromEuler(euler).multiply(back).multiply(qs.setFromAxisAngle(zee, -screenAngle()));
+      Gyro.q = q;
+    });
+    // iPhones only send orientation after a tap that asks for it.
+    const ask = () => {
+      const D = window.DeviceOrientationEvent;
+      if (D && typeof D.requestPermission === "function") D.requestPermission().catch(() => {});
+    };
+    document.addEventListener("touchend", ask, { once: true });
+    document.addEventListener("click", ask, { once: true });
+  })();
+
+  AFRAME.registerComponent("world-hold", {
+    schema: {
+      anchor: { type: "selector" },
+      holdSeconds: { type: "number", default: 60 }, // give up holding after this long without seeing the map
+      follow: { type: "number", default: 0.5 }      // smoothing while tracked (1 = no smoothing)
+    },
+    init() {
+      const o = this.el.object3D;
+      o.visible = false;
+      this.tracked = false; this.held = false; this.fresh = true;
+      this.tp = new THREE.Vector3(); this.tq = new THREE.Quaternion(); this.ts = new THREE.Vector3();
+      const a = this.data.anchor;
+      a.addEventListener("targetFound", () => {
+        // only one map at a time: let go of any other model still being held
+        document.querySelectorAll("[world-hold]").forEach((other) => {
+          if (other !== this.el) other.components["world-hold"].release();
+        });
+        this.fresh = !o.visible;
+        this.tracked = true; this.held = false;
+        o.visible = true;
+        document.body.classList.remove("holding");
+      });
+      a.addEventListener("targetLost", () => {
+        if (!o.visible) return;
+        this.tracked = false; this.held = true;
+        this.lostAt = performance.now();
+        this.g0 = Gyro.q ? Gyro.q.clone() : null;
+        this.p0 = o.position.clone(); this.q0 = o.quaternion.clone();
+        document.body.classList.add("holding");
+      });
+    },
+    release() {
+      if (!this.el.object3D.visible) return;
+      this.tracked = false; this.held = false;
+      this.el.object3D.visible = false;
+      document.body.classList.remove("holding");
+      this.el.emit("hold-released");
+    },
+    tick() {
+      const o = this.el.object3D;
+      if (this.tracked) {
+        const a = this.data.anchor.object3D;
+        a.updateMatrixWorld();
+        a.matrixWorld.decompose(this.tp, this.tq, this.ts);
+        if (!isFinite(this.tp.x + this.tp.y + this.tp.z) || this.ts.x < 1e-6) return;
+        if (this.fresh) {
+          o.position.copy(this.tp); o.quaternion.copy(this.tq); o.scale.copy(this.ts);
+          this.fresh = false;
+        } else {
+          const k = this.data.follow;
+          o.position.lerp(this.tp, k); o.quaternion.slerp(this.tq, k); o.scale.lerp(this.ts, k);
+        }
+      } else if (this.held) {
+        if (performance.now() - this.lostAt > this.data.holdSeconds * 1000) { this.release(); return; }
+        if (this.g0 && Gyro.q) {
+          // the phone turned from g0 to Gyro.q: turn the model the other way round the camera
+          const r = Gyro.q.clone().invert().multiply(this.g0);
+          o.position.copy(this.p0).applyQuaternion(r);
+          o.quaternion.copy(r).multiply(this.q0);
+        }
+      }
     }
   });
 
@@ -265,7 +360,7 @@
     const scene = document.createElement("a-scene");
     scene.setAttribute(
       "mindar-image",
-      `imageTargetSrc: ${CFG.targetsFile}; maxTrack: ${CFG.maxTrack}; uiScanning: #scanning; uiLoading: #loading; uiError: #ar-error; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 8; warmupTolerance: 3`
+      `imageTargetSrc: ${CFG.targetsFile}; maxTrack: ${CFG.maxTrack}; uiScanning: #scanning; uiLoading: #loading; uiError: #ar-error; filterMinCF: 0.0001; filterBeta: 0.001; missTolerance: 12; warmupTolerance: 3`
     );
     scene.setAttribute("renderer", "colorManagement: true; physicallyCorrectLights: true; antialias: true");
     scene.setAttribute("vr-mode-ui", "enabled: false");
@@ -291,20 +386,26 @@
       const [ox, oy, oTop] = ar.offsetTarget ? ar.offsetTarget : (ar.offsetMeters || [0, 0, 0]).map((m) => m * upm);
 
       const anchor = document.createElement("a-entity");
+      anchor.id = `anchor-${loc.id}`;
       anchor.setAttribute("mindar-image-target", `targetIndex: ${loc.targetIndex}`);
       anchor.dataset.loc = loc.id;
+      scene.appendChild(anchor);
+
+      // The model is not inside the anchor: world-hold copies the anchor's pose while the map is tracked and
+      // keeps the model in place when it isn't, so visitors can walk round it.
+      const held = document.createElement("a-entity");
+      held.setAttribute("world-hold", `anchor: #anchor-${loc.id}`);
       // rotation 90 on X turns the image plane into a floor: inside the rig, +Y points up from the floor
-      anchor.innerHTML = `
+      held.innerHTML = `
         <a-entity class="floor-rig" rotation="90 0 0">
           <a-entity contact-shadow="size: 1.1; opacity: 0.4"></a-entity>
           <a-entity id="model-${loc.id}" position="${ox} ${oy} ${-oTop}" rotation="0 ${ar.yawDeg || 0} 0"
                     exhibit-model="src: ${ar.model}; placeholder: ${ar.placeholder}; height: ${hUnits}; maxFootprint: ${footUnits}"></a-entity>
           <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}${printParam}; model: #model-${loc.id}"></a-entity>
         </a-entity>`;
-
       anchor.addEventListener("targetFound", () => showCaption(loc));
-      anchor.addEventListener("targetLost", hideCaption);
-      scene.appendChild(anchor);
+      held.addEventListener("hold-released", hideCaption);
+      scene.appendChild(held);
     }
     document.body.appendChild(scene);
   }
