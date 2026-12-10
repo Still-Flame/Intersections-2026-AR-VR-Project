@@ -1,0 +1,53 @@
+{
+  "river": { "x": [-390, 390], "z": [-220, 220], "y": 0, "colorTileMeters": 195, "rippleTileMeters": 45,
+             "colorTexture": "river_color.jpg", "normalTexture": "river_normal.jpg",
+             "normalStrength": 0.35, "roughness": 0.4 },
+  "templates": {
+    "taxi":        { "file": "prepped/ambassador.glb", "scale": 2.26, "front": "+z" },
+    "auto":        { "file": "prepped/auto_rickshaw.glb", "scale": 1.05, "front": "-z" },
+    "bus1":        { "file": "prepped/traffic.glb", "node": "IN_Bus_01" },
+    "bus2":        { "file": "prepped/traffic.glb", "node": "IN_Bus_02" },
+    "bus3":        { "file": "prepped/traffic.glb", "node": "IN_Bus_03" },
+    "truck1":      { "file": "prepped/traffic.glb", "node": "IN_Truck_01" },
+    "truck2":      { "file": "prepped/traffic.glb", "node": "IN_Truck_02" },
+    "truck3":      { "file": "prepped/traffic.glb", "node": "IN_Truck_03" },
+    "hatch1":      { "file": "prepped/traffic.glb", "node": "IN_Hatchback_01" },
+    "hatch2":      { "file": "prepped/traffic.glb", "node": "IN_Hatchback_02" },
+    "hatch3":      { "file": "prepped/traffic.glb", "node": "IN_Hatchback_03" },
+    "hatch4":      { "file": "prepped/traffic.glb", "node": "IN_Hatchback_04" },
+    "suv1":        { "file": "prepped/traffic.glb", "node": "IN_SUV_01" },
+    "suv2":        { "file": "prepped/traffic.glb", "node": "IN_SUV_02" },
+    "sedan1":      { "file": "prepped/traffic.glb", "node": "IN_Luxury_02" },
+    "sedan2":      { "file": "prepped/traffic.glb", "node": "IN_Luxury_03" },
+    "bike1":       { "file": "prepped/traffic.glb", "node": "IN_Motorbike_01" },
+    "bike2":       { "file": "prepped/traffic.glb", "node": "IN_Motorbike_03" },
+    "nouka_a":     { "file": "prepped/nouka_a.glb", "scale": 1.1, "waterline": 0.4 },
+    "nouka_b":     { "file": "prepped/nouka_b.glb", "scale": 0.32, "waterline": -2.8 },
+    "barge":       { "file": "prepped/barge.glb", "scale": 1, "waterline": 1.9 },
+    "buoy":        { "file": "buoy.glb", "scale": 1, "waterline": 0 }
+  },
+  "boats": [
+    { "template": "nouka_b", "position": [-95, 118], "yawDeg": 8 },
+    { "template": "nouka_b", "position": [72, -150], "yawDeg": 196 },
+    { "template": "nouka_a", "position": [-165, 62], "yawDeg": -14 },
+    { "template": "nouka_a", "position": [28, 84], "yawDeg": 172 },
+    { "template": "nouka_a", "position": [168, 150], "yawDeg": 6 },
+    { "template": "nouka_a", "position": [-40, -70], "yawDeg": 160 },
+    { "template": "barge",   "position": [-45, -150], "yawDeg": 3 },
+    { "template": "barge",   "position": [125, 160], "yawDeg": 182 },
+    { "template": "buoy",    "position": [-110, 95], "yawDeg": 20 },
+    { "template": "buoy",    "position": [135, -120], "yawDeg": -40 }
+  ],
+  "traffic": {
+    "seed": 7, "roadY": 9.0, "x": [-335, 335], "gap": [20, 85],
+    "keepClear": [ { "x": [105, 165], "maxAbsZ": 2.5 } ],
+    "lanes": [
+      { "z": -2.0, "dir":  1, "mix": { "taxi": 3, "hatch1": 1, "hatch2": 1, "suv1": 1, "sedan1": 1, "bus1": 1.5, "bus3": 1, "truck1": 1, "truck2": 1 } },
+      { "z": -5.5, "dir":  1, "mix": { "taxi": 3, "hatch3": 1, "hatch4": 1, "suv2": 1, "sedan2": 1, "auto": 2, "truck3": 1.5, "bus2": 1 } },
+      { "z": -8.8, "dir":  1, "mix": { "auto": 4, "taxi": 2, "bike1": 1.5, "bike2": 1.5, "truck1": 1, "hatch1": 1 } },
+      { "z":  2.0, "dir": -1, "mix": { "taxi": 3, "hatch2": 1, "hatch4": 1, "suv2": 1, "sedan1": 1, "bus2": 1.5, "bus1": 1, "truck3": 1, "truck2": 1 } },
+      { "z":  5.5, "dir": -1, "mix": { "taxi": 3, "hatch1": 1, "hatch3": 1, "suv1": 1, "sedan2": 1, "auto": 2, "truck1": 1.5, "bus3": 1 } },
+      { "z":  8.8, "dir": -1, "mix": { "auto": 4, "taxi": 2, "bike1": 1.5, "bike2": 1.5, "truck2": 1, "hatch2": 1 } }
+    ]
+  }
+}

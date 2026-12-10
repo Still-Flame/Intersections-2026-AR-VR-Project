@@ -1,0 +1,4 @@
+[
+ {"name":"buoy_upstream","file":"/home/claude/gt/buoy.glb","position":[-110,0,95],"scale":1,"yawDeg":20},
+ {"name":"buoy_downstream","file":"/home/claude/gt/buoy.glb","position":[135,0,-120],"scale":1,"yawDeg":-40}
+]
