@@ -120,7 +120,15 @@
     tick() {
       if (!this.ready) return;
       const placedEl = this.el.closest("[world-hold]");
-      if (placedEl && !placedEl.object3D.visible) { this.placed = false; return; }
+      const shown = !placedEl || placedEl.object3D.visible;
+      // three.js raycasts hidden objects too, so a hidden button would swallow taps meant for the visible one:
+      // only the button of the model on screen is clickable.
+      if (shown !== this.el.classList.contains("clickable")) {
+        this.el.classList.toggle("clickable", shown);
+        const rc = this.el.sceneEl.querySelector("[raycaster]");
+        if (rc) rc.components.raycaster.refreshObjects();
+      }
+      if (!shown) { this.placed = false; return; }
       const camEl = this.el.sceneEl.camera && this.el.sceneEl.camera.el;
       if (!camEl) return;
       const cam = this.el.sceneEl.camera;
@@ -408,6 +416,21 @@
       scene.appendChild(held);
     }
     document.body.appendChild(scene);
+
+    // Taps and clicks on the Enter button. A-Frame's cursor misses a mouse click that isn't preceded by a mouse
+    // move (laptop testing), so the button is also hit-tested here, against visible buttons only.
+    scene.addEventListener("loaded", () => {
+      const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+      scene.canvas.addEventListener("pointerup", (e) => {
+        const r = scene.canvas.getBoundingClientRect();
+        ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+        ray.setFromCamera(ndc, scene.camera);
+        for (const el of scene.querySelectorAll("[billboard-button].clickable")) {
+          const mesh = el.getObject3D("mesh");
+          if (mesh && ray.intersectObject(mesh, true).length) { el.components["billboard-button"].activate(); return; }
+        }
+      });
+    });
   }
 
   const caption = () => document.getElementById("caption");
