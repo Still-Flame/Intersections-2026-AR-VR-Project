@@ -31,7 +31,8 @@ The camera only opens over HTTPS (or on `localhost`).
 ## Eiffel Tower: what's ready
 
 - `assets/targets/targets.mind`: already compiled from `assets/targets/source/00_eiffel_target_compile.jpg`. Scanning works now.
-- `assets/targets/source/00_eiffel_target_print.jpg`: the print file. IGN aerial photo, north up, centred on the tower, 354 m across. Print it at **35 cm × 35 cm** (that is the `targetWidthMeters: 0.35` in the config). If you print another size, change that number.
+- `assets/targets/print/floor_targets_A4.pdf` and `floor_targets_A3.pdf`: every map, one per page, ready to print. The squares measure 190 mm on A4 and 277 mm on A3. Print at 100% / actual size on matte paper, and check the 100 mm bar on each page with a ruler.
+- **Print size:** the AR page must know how big the maps are, or the models come out the wrong size. Open `index.html?print=a4` when testing with A4 prints. Plain `index.html` assumes A3, for the exhibit. The sizes are `printSizes` in `js/locations.js`.
 - Placeholder tower and esplanade: drawn until you drop in `assets/locations/eiffel/model.glb` and `walk.glb`.
 
 ## Making the models in Tripo
