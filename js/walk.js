@@ -92,6 +92,7 @@
   const ray = new THREE.Raycaster();
   const DOWN = new THREE.Vector3(0, -1, 0);
   const STEP_UP = 1.2;   // highest kerb or step a visitor can walk up, in metres
+  const STEP_DOWN = 1.5; // deepest step a visitor can walk down; anything deeper is an edge
   const EDGE = 2;        // keep this far in from the edge of the model, in metres
 
   // Height of the walkable surface under (x, z), looking down from just above the feet,
@@ -132,6 +133,7 @@
     if (blocked(p, x, z)) return;
     const gy = groundAt(x, p.y, z);
     if (gy === null) return; // no floor there (a hole or the model's edge): stay put
+    if (gy < p.y - STEP_DOWN) return; // a drop (the edge of a deck or bridge, water below): stay put
     p.x = x;
     p.z = z;
     p.y += (gy - p.y) * 0.35; // ease over bumps instead of snapping
@@ -210,7 +212,9 @@
       </a-entity>
       <a-entity light="type: hemisphere; color: #fff4e0; groundColor: #6b6153; intensity: 1.3"></a-entity>
       <a-entity light="type: directional; color: #fff2dc; intensity: 2" position="-60 120 40"></a-entity>
-      <a-entity walk-scene></a-entity>`;
+      <a-entity walk-scene></a-entity>
+      ${W.skyImage ? `<a-sky src="${W.skyImage}" radius="1800" rotation="0 ${W.skyYawDeg || 0} 0"
+                            material="shader: flat; fog: false"></a-sky>` : ""}`;
     document.body.appendChild(scene);
 
     setupJoystick();
@@ -225,7 +229,10 @@
       document.getElementById("start").classList.add("hidden");
     });
 
-    document.getElementById("hud-back").addEventListener("click", () => { location.href = "index.html"; });
+    document.getElementById("hud-back").addEventListener("click", () => {
+      const print = params.get("print");
+      location.href = print ? `index.html?print=${encodeURIComponent(print)}` : "index.html";
+    });
   }
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", build);

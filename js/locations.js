@@ -20,8 +20,12 @@ window.EXHIBIT = {
   // Compiled MindAR file holding every floor target.
   targetsFile: "assets/targets/targets.mind",
 
-  // Printed width of each floor target, in metres (A4 is 0.297, A3 is 0.42).
-  targetWidthMeters: 0.35,
+  // Printed width of each floor target, in metres. Must match the paper, or the models come out the wrong size.
+  // The page picks the size from its address: index.html?print=a4 for testing on A4,
+  // plain index.html for the exhibit on A3. ?print=0.25 sets any other width in metres.
+  // These widths match the PDFs in assets/targets/print/ (a square with a 10 mm margin).
+  printSizes: { a4: 0.19, a3: 0.277 },
+  defaultPrint: "a3",
 
   // Targets side by side: only one is tracked at a time, which keeps tracking stable.
   maxTrack: 1,
@@ -55,6 +59,68 @@ window.EXHIBIT = {
         sky: "#c9d3d6",
         fog: { color: "#c9d3d6", near: 60, far: 220 }
       }
+    },
+
+    {
+      id: "victoria-memorial",
+      targetIndex: 1,
+      name: "Victoria Memorial Hall",
+      subtitle: "Kolkata",
+      ar: {
+        // Nehal's model, textured: marble walls and dome, terrace paving, flat roofs, bronze angel
+        model: "assets/locations/victoria-memorial/victoria_memorial_textured.glb",
+        placeholder: "generic",
+        heightMeters: 0.9,
+        maxFootprintMeters: 0.5,    // 128 m long with its terrace, so the length limit sets its size: about 22 cm tall
+        yawDeg: 80.7,               // the model's long axis runs along z; this turns it east-west, as on the aerial map
+        offsetMeters: [0, 0, 0.007],
+        enterLabel: "Enter"
+      },
+      walk: {
+        // The Queen's Hall interior is being modelled separately. Until its file is saved at this path,
+        // the walkthrough shows the plain placeholder ground; once the file is there it loads on its own.
+        scene: "assets/locations/victoria-memorial/queens_hall_interior.glb",
+        placeholder: "generic-ground",
+        scaleToMeters: null,        // set this if the interior isn't exported in metres
+        spawn: [0, 0, 40],          // placeholder start; move it to the hall entrance once the interior arrives
+        spawnYawDeg: 0,
+        eyeHeight: 1.6,
+        walkSpeed: 3,
+        boundsRadius: 60,
+        sky: "#cfd8dc",
+        fog: { color: "#cfd8dc", near: 80, far: 300 }
+      }
+    },
+    {
+      id: "howrah-bridge",
+      targetIndex: 4,
+      name: "Howrah Bridge",
+      subtitle: "Kolkata",
+      ar: {
+        model: "assets/locations/howrah-bridge/howrah_bridge_river.glb",
+        placeholder: "generic",
+        heightMeters: 0.9,
+        maxFootprintMeters: 0.75,   // 705 m long and only 85 m high: at 75 cm long it stands about 9 cm tall
+        yawDeg: -16,                // runs along the bridge on the aerial map
+        offsetMeters: [0, 0, 0],
+        enterLabel: "Enter"
+      },
+      walk: {
+        // The same textured model as the AR view, walked on its road deck at real scale (road surface at y = 9 m).
+        scene: "assets/locations/howrah-bridge/howrah_bridge_river.glb",
+        placeholder: "generic-ground",
+        scaleToMeters: null,
+        spawn: [150, 11, 0],        // on the road, in the cantilever arm on one side
+        spawnYawDeg: 90,            // looking along the bridge towards the middle
+        eyeHeight: 1.6,
+        walkSpeed: 3.5,
+        boundsRadius: 400,
+        sky: "#b9cde6",
+        // Equirectangular sky photo (Poly Haven, CC0). Leave it out to get a plain colour sky.
+        skyImage: "assets/locations/howrah-bridge/sky_partly_cloudy.jpg",
+        skyYawDeg: 0,
+        fog: { color: "#c9d6e6", near: 120, far: 900 }
+      }
     }
 
     // Example of the next location:
@@ -70,3 +136,11 @@ window.EXHIBIT = {
 };
 
 window.EXHIBIT.byId = (id) => window.EXHIBIT.locations.find((l) => l.id === id);
+
+// Work out the printed width from ?print= (a4, a3 or a number in metres), falling back to defaultPrint.
+(function () {
+  const cfg = window.EXHIBIT;
+  const asked = (new URLSearchParams(location.search).get("print") || "").toLowerCase();
+  const width = cfg.printSizes[asked] || parseFloat(asked) || cfg.printSizes[cfg.defaultPrint];
+  cfg.targetWidthMeters = width;
+})();

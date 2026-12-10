@@ -132,7 +132,8 @@ button.incut:active::before { background: #2a2826; }
   text-align: center;
   font-size: 1.1rem;
 }
-#ar-error.show { display: grid; }
+#ar-error:not(.hidden) { display: grid; } /* MindAR and js/ar.js both show it by removing .hidden */
+#ar-error .incut { max-width: 34ch; line-height: 1.35; padding: 1em 1.4em; }
 
 /* ---------- walk page ---------- */
 #hud-back {

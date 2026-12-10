@@ -278,6 +278,10 @@
       <a-entity light="type: hemisphere; color: #fff6e8; groundColor: #3a3530; intensity: 1.6"></a-entity>
       <a-entity light="type: directional; color: #ffffff; intensity: 2.2" position="0.6 1 0.8"></a-entity>`;
 
+    // Keep ?print= when moving between pages, so testing on A4 stays on A4.
+    const print = new URLSearchParams(location.search).get("print");
+    const printParam = print ? `&print=${encodeURIComponent(print)}` : "";
+
     for (const loc of CFG.locations) {
       const ar = loc.ar;
       const hUnits = ar.heightMeters * UNITS_PER_METRE;
@@ -293,7 +297,7 @@
           <a-entity contact-shadow="size: 1.1; opacity: 0.4"></a-entity>
           <a-entity id="model-${loc.id}" position="${ox} ${oy} ${-oTop}" rotation="0 ${ar.yawDeg || 0} 0"
                     exhibit-model="src: ${ar.model}; placeholder: ${ar.placeholder}; height: ${hUnits}; maxFootprint: ${footUnits}"></a-entity>
-          <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}; model: #model-${loc.id}"></a-entity>
+          <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}${printParam}; model: #model-${loc.id}"></a-entity>
         </a-entity>`;
 
       anchor.addEventListener("targetFound", () => showCaption(loc));
@@ -310,6 +314,41 @@
   }
   function hideCaption() { caption().classList.remove("show"); }
 
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", buildScene);
-  else buildScene();
+  /* ------------------------------------------------------------------ */
+  /* start-up checks: say what went wrong instead of hanging on "Opening" */
+  /* ------------------------------------------------------------------ */
+  function fail(message) {
+    const box = document.getElementById("ar-error");
+    box.querySelector(".incut").textContent = message;
+    box.classList.remove("hidden");
+    document.getElementById("loading").classList.add("hidden");
+  }
+
+  async function start() {
+    if (location.protocol === "file:") {
+      return fail("This page was opened as a file, so the browser blocks the camera. Run a local server in the project folder (for example: npx serve .) and open the localhost address it prints.");
+    }
+    if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return fail("The camera only works over HTTPS or on localhost. Open the GitHub Pages address, or a localhost address on this computer.");
+    }
+    try {
+      const r = await fetch(CFG.targetsFile, { method: "HEAD", cache: "no-store" });
+      if (!r.ok) throw new Error(r.status);
+    } catch (e) {
+      return fail(`Couldn't load the target file (${CFG.targetsFile}). Check it exists and the page is served from the project folder.`);
+    }
+    buildScene();
+    const scene = document.querySelector("a-scene");
+    scene.addEventListener("arError", () =>
+      fail("The camera could not start. Allow camera access for this site (the camera icon in the address bar), and close any other app using the camera."));
+    // Still on "Opening the camera" after 20 s: usually a permission prompt that was dismissed.
+    setTimeout(() => {
+      if (!document.getElementById("loading").classList.contains("hidden")) {
+        fail("The camera is taking too long to start. Check that camera access is allowed for this site and that no other app (Zoom, Teams, the Camera app) is using it, then reload.");
+      }
+    }, 20000);
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+  else start();
 })();
