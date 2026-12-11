@@ -1,0 +1,28 @@
+<!DOCTYPE html><html><body>
+<!-- Exports Lakshmi's courtyard (OUT) and gallery (IN) scenes to GLB. Run run_export.py; see ../README.md. three.js r128 (MIT) is copied here so the export matches the version the scenes were written for. --><canvas id="c"></canvas><div id="hint"></div><div id="fade"></div><div id="stops"></div>
+<script src="three.min.js"></script><script src="GLTFExporter.js"></script><script src="BufferGeometryUtils.js"></script>
+<script src="../interior-source/js/core.js"></script><script src="../interior-source/js/courtyard.js"></script><script src="../interior-source/js/gallery.js"></script>
+<script>
+function prep(G){
+  const drop=[];G.updateMatrixWorld(true);
+  G.traverse(o=>{
+    if(o.isLight||o.isSprite||(o.isMesh&&o.geometry&&o.geometry.type==='SphereGeometry'&&o.geometry.parameters.radius>=300)) drop.push(o);
+    if(o.isInstancedMesh) drop.push(o);
+  });
+  const add=[];
+  G.traverse(o=>{ if(o.isInstancedMesh){const gs=[],m=new THREE.Matrix4();for(let i=0;i<o.count;i++){o.getMatrixAt(i,m);const g=o.geometry.clone();g.applyMatrix4(m);gs.push(g.index?g.toNonIndexed():g)}
+     const mg=THREE.BufferGeometryUtils.mergeBufferGeometries(gs);const mm=new THREE.Mesh(mg,o.material);mm.applyMatrix4(o.matrix);add.push([o.parent,mm]);}});
+  drop.forEach(o=>o.parent&&o.parent.remove(o)); add.forEach(([p,m])=>p.add(m));
+  G.traverse(o=>{if(o.isMesh&&o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>{if(m.map&&m.map.isCanvasTexture){}})}});
+}
+window.out={};
+async function exp(G,name){return new Promise(r=>new THREE.GLTFExporter().parse(G,b=>{window.out[name]=new Uint8Array(b);r(b.byteLength)},{binary:true,maxTextureSize:1024}))}
+window.chunk=(n,i,sz)=>{const a=window.out[n].subarray(i,i+sz);let s='';for(let k=0;k<a.length;k+=32768)s+=String.fromCharCode.apply(null,a.subarray(k,k+32768));return btoa(s)};
+window.len=n=>window.out[n].length;
+window.heavy=()=>{const r=[];IN.traverse(m=>{if(m.isMesh){const g=m.geometry;r.push([(g.index?g.index.count:g.attributes.position.count)/3|0,g.type,m.parent&&m.parent.name])}});const agg={};r.forEach(([t,ty])=>{agg[ty]=(agg[ty]||0)+t});return agg};
+window.run=async()=>{IN.position.set(0,0,0);
+ /* close the four outside corners where two corridors meet, so the corridors are dead ends and visitors stay inside the building */
+ [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([sx,sz])=>{const b=box(4.8,12.6,4.8,white,sx*20.4,6.3,sz*24.4,OUT);b.name='corner_block'});prep(OUT);prep(IN);const errs=window.__e||[];
+ let cnt=o=>{let n=0,t=0;o.traverse(m=>{if(m.isMesh){n++;const g=m.geometry;t+=(g.index?g.index.count:g.attributes.position.count)/3}});return [n,t|0]};
+ return {out:cnt(OUT),inn:cnt(IN),a:await exp(OUT,'out'),b:await exp(IN,'in'),col:window.COL}};
+</script></body></html>

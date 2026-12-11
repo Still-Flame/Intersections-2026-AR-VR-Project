@@ -215,3 +215,8 @@ button.incut:active::before { background: #2a2826; }
 
 /* While a model is being held in place with the map out of view, keep the "point at a map" overlay hidden. */
 body.holding #scanning { display: none !important; }
+
+/* Fade between scenes of one walkthrough (walking through a door) */
+#fade{position:fixed;inset:0;z-index:40;background:#0c0a08;opacity:0;pointer-events:none;transition:opacity .45s ease;display:flex;align-items:center;justify-content:center}
+#fade.on{opacity:1}
+#door-toast{color:#f3ece0;font-family:"Cormorant Garamond",serif;font-style:italic;font-size:22px;letter-spacing:.02em}

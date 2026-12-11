@@ -373,7 +373,8 @@
     scene.setAttribute("renderer", "colorManagement: true; physicallyCorrectLights: true; antialias: true");
     scene.setAttribute("vr-mode-ui", "enabled: false");
     scene.setAttribute("device-orientation-permission-ui", "enabled: false");
-    scene.setAttribute("gltf-model", "dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.6/");
+    // meshopt: the Indian Museum and walkthrough models are stored with EXT_meshopt_compression (decoder in vendor/)
+    scene.setAttribute("gltf-model", "dracoDecoderPath: https://www.gstatic.com/draco/versioned/decoders/1.5.6/; meshoptDecoderPath: vendor/meshopt_decoder.js");
 
     scene.innerHTML = `
       <a-camera position="0 0 0" look-controls="enabled: false"
