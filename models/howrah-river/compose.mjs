@@ -1,4 +1,5 @@
-// Builds the exhibit's Howrah Bridge GLB: the textured bridge + a river plane + boats + traffic.
+// Builds the exhibit's Howrah Bridge GLBs: the textured bridge + a river plane + boats + traffic,
+// and, when the scene file has a "crowd" section, pedestrians on the footpaths (used for the walkthrough).
 // Usage: node compose.mjs <bridge.glb> <out.glb> <scene.json>
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, KHRTextureTransform } from '@gltf-transform/extensions';
@@ -54,6 +55,11 @@ function cloneTree(n) {
   for (const ch of n.listChildren()) c.addChild(cloneTree(ch));
   return c;
 }
+// "people": { "file": ..., "count": N } expands to one template per figure, person_00 ... person_NN
+for (const [key, t] of Object.entries({ ...cfg.templates })) if (t.count) {
+  delete cfg.templates[key];
+  for (let i = 0; i < t.count; i++) cfg.templates['person_' + String(i).padStart(2, '0')] = { file: t.file, node: 'person_' + String(i).padStart(2, '0') };
+}
 const templates = {};
 for (const [key, t] of Object.entries(cfg.templates)) {
   const srcScene = await sourceRoots(t.file);
@@ -102,6 +108,32 @@ for (const lane of cfg.traffic.lanes) {
   }
 }
 console.log('vehicles placed', count);
+
+// ---------- pedestrians on the footpaths (scene_walk.json only) ----------
+if (cfg.crowd) {
+  const C = cfg.crowd; seed = C.seed;
+  const people = Object.keys(templates).filter(k => k.startsWith('person_'));
+  const crowd = doc.createNode('crowd'); scene.addChild(crowd);
+  let n = 0;
+  for (const path of C.paths) {
+    let x = C.x[0] + rand() * 3;
+    while (x < C.x[1]) {
+      // a person, or now and then a small group walking together
+      const group = rand() < C.groupChance ? 2 + Math.floor(rand() * 3) : 1;
+      const dir = rand() < 0.5 ? 1 : -1;
+      const zc = path.z[0] + rand() * (path.z[1] - path.z[0]);
+      for (let g = 0; g < group; g++) {
+        const key = people[Math.floor(rand() * people.length)];
+        const z = Math.min(path.z[1], Math.max(path.z[0], zc + (g - (group - 1) / 2) * 0.6 + (rand() - 0.5) * 0.3));
+        const stand = rand() < C.standChance;          // some stop at the railing to look at the river
+        const yaw = stand ? (path.z[0] > 0 ? 180 : 0) + (rand() - 0.5) * 40 : (dir > 0 ? 90 : -90) + (rand() - 0.5) * 16;
+        place(key, x + (rand() - 0.5) * 0.8, C.y, z, yaw, crowd); n++;
+      }
+      x += C.spacing[0] + rand() * (C.spacing[1] - C.spacing[0]);
+    }
+  }
+  console.log('pedestrians placed', n);
+}
 for (const s of loaded.values()) s.dispose();   // the merged source scenes themselves are not shown
 
 await doc.transform(

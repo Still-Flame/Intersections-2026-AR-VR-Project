@@ -96,6 +96,23 @@ Set `spawn` (where visitors start, in metres) in `js/locations.js`. Model file n
 - `maxFootprintMeters` caps the width of the base so it doesn't spread onto the next map. When the two conflict, the cap wins. A wide, low building like the Victoria Memorial will be limited by footprint, not height.
 - Space the printed maps at least one map-width apart. Only one target is tracked at a time (`maxTrack: 1`), which keeps the model steady.
 
+## Walkthroughs with more than one scene
+
+A walkthrough can be several scenes joined by doors, as the Indian Museum is: the courtyard, then the
+sculpture gallery through any of the brown doors in the corridors. In `js/locations.js`, give `walk` a
+`scenes` list instead of one `scene` file. Each scene can set its own file, spawn point, sky, fog and lights,
+and lists its `doors`:
+
+- `at: [x, z]` and `radius`: walking into this circle (metres, in the model's own coordinates) goes through the door
+- `to`: the id of the scene it leads to; `label`: the line shown while the screen fades
+- `back: true`: returns the visitor to the door they came in through (stored with `returnAt` and `yaw` on that door)
+
+Set `keepOrigin: true` when spawn points and doors are given in the model's own metres, so the model isn't
+re-centred. `colliders` (`[x, z, radius]`) keep visitors off plinths and statues.
+
+The Indian Museum and walkthrough models are stored with meshopt compression (`EXT_meshopt_compression`),
+decoded in the browser by `vendor/meshopt_decoder.js` (MIT). Both pages load it through A-Frame's `gltf-model` setting.
+
 ## The Enter button
 
 It lives in the AR scene, not as a screen overlay. Each frame it:

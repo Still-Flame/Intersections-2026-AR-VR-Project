@@ -110,8 +110,10 @@ window.EXHIBIT = {
         enterLabel: "Enter"
       },
       walk: {
-        // The same textured model as the AR view, walked on its road deck at real scale (road surface at y = 9 m).
-        scene: "assets/locations/howrah-bridge/howrah_bridge_river.glb",
+        // The bridge at real scale (road surface at y = 9 m) with busier traffic than the AR view (about 210 vehicles,
+        // including the two Kolkata buses) and about 540 pedestrians on the footpaths. Built by
+        // models/howrah-river/compose.mjs from scene_walk.json; the AR view keeps the lighter howrah_bridge_river.glb.
+        scene: "assets/locations/howrah-bridge/howrah_bridge_walk.glb",
         placeholder: "generic-ground",
         scaleToMeters: null,
         spawn: [150, 11, 0],        // on the road, in the cantilever arm on one side
@@ -124,6 +126,84 @@ window.EXHIBIT = {
         skyImage: "assets/locations/howrah-bridge/sky_partly_cloudy.jpg",
         skyYawDeg: 0,
         fog: { color: "#c9d6e6", near: 120, far: 900 }
+      }
+    },
+    {
+      id: "indian-museum",
+      targetIndex: 2,
+      name: "Indian Museum",
+      subtitle: "Kolkata",
+      ar: {
+        // Khadeera's exterior: the museum with its courtyard, the grounds and the two streets beside it
+        model: "assets/locations/indian-museum/indian_museum_exterior.glb",
+        placeholder: "generic",
+        heightMeters: 0.9,
+        maxFootprintMeters: 0.6,    // the whole 138 x 220 m plot, streets included, at 60 cm long; the museum block is about 19 x 26 cm and 9 cm tall
+        yawDeg: 0,                  // the model already has north along -z (Chowringhee Road on the west, Sudder Street on the north), as on the aerial map
+        offsetMeters: [-0.026, 0, 0.007], // the plot is centred on the map; this moves it so the museum block, not the plot, sits over the museum on the map
+        enterLabel: "Enter"
+      },
+      walk: {
+        // Lakshmi's interior, in two scenes joined by doors. All positions are in the models' own metres.
+        //   arcade:  the courtyard, ringed by two-storey arcades. Visitors walk under the arches into the
+        //            corridors behind them; each brown door on a corridor's back wall leads into the gallery.
+        //   gallery: the sculpture hall and the rear hall. Its side door leads back out, to the door used to come in.
+        placeholder: "generic-ground",
+        keepOrigin: true,
+        eyeHeight: 1.6,
+        boundsRadius: 60,
+        scenes: [
+          {
+            id: "arcade",
+            name: "The courtyard",
+            subtitle: "Kolkata · courtyard",
+            scene: "assets/locations/indian-museum/indian_museum_arcade.glb",
+            spawn: [0, 0, 16],          // on the lawn's south edge, looking north across it
+            spawnYawDeg: 0,
+            walkSpeed: 3.5,
+            sky: "#9cc3ea",
+            skyImage: "assets/locations/howrah-bridge/sky_partly_cloudy.jpg",
+            fog: { color: "#cfdcea", near: 60, far: 400 },
+            // One door per brown door in the corridors (18 in all). "returnAt" is where a visitor stands on returning, "yaw" the way they face.
+            doors: [
+              { at: [-15.75, -25.9], returnAt: [-15.75, -24.0], yaw: 180, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-6.75, -25.9], returnAt: [-6.75, -24.0], yaw: 180, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [2.25, -25.9], returnAt: [2.25, -24.0], yaw: 180, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [11.25, -25.9], returnAt: [11.25, -24.0], yaw: 180, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [15.75, 25.9], returnAt: [15.75, 24.0], yaw: 0, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [6.75, 25.9], returnAt: [6.75, 24.0], yaw: 0, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-2.25, 25.9], returnAt: [-2.25, 24.0], yaw: 0, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-11.25, 25.9], returnAt: [-11.25, 24.0], yaw: 0, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [21.9, -19.8], returnAt: [20.0, -19.8], yaw: 90, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [21.9, -11.0], returnAt: [20.0, -11.0], yaw: 90, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [21.9, -2.2], returnAt: [20.0, -2.2], yaw: 90, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [21.9, 6.6], returnAt: [20.0, 6.6], yaw: 90, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [21.9, 15.4], returnAt: [20.0, 15.4], yaw: 90, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-21.9, 19.8], returnAt: [-20.0, 19.8], yaw: 270, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-21.9, 11.0], returnAt: [-20.0, 11.0], yaw: 270, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-21.9, 2.2], returnAt: [-20.0, 2.2], yaw: 270, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-21.9, -6.6], returnAt: [-20.0, -6.6], yaw: 270, radius: 1, to: "gallery", label: "The sculpture gallery" },
+              { at: [-21.9, -15.4], returnAt: [-20.0, -15.4], yaw: 270, radius: 1, to: "gallery", label: "The sculpture gallery" }
+            ]
+          },
+          {
+            id: "gallery",
+            name: "The sculpture gallery",
+            subtitle: "Kolkata · sculpture gallery",
+            scene: "assets/locations/indian-museum/indian_museum_gallery.glb",
+            spawn: [5.2, 0, 10.75],     // just inside the side door, facing into the hall
+            spawnYawDeg: 90,
+            walkSpeed: 2.6,
+            sky: "#1a1410",
+            lights: { sun: 0.6, hemi: 1.6 },  // indoors: less sun, more even light
+            fog: null,
+            doors: [
+              { at: [6.4, 10.75], radius: 0.9, to: "arcade", back: true, label: "The courtyard" }
+            ],
+            // Plinths and sculptures, so visitors walk round them
+            colliders: [[-2, 9.5, 0.95], [2.3, 7.2, 0.9], [-1.5, 1.2, 1.2], [2.4, -2.3, 1.1], [-2.3, -6.8, 1.2], [0.9, -9.8, 0.8], [2.5, -9.8, 0.8], [0, -13.5, 0.7], [-0.1, -3.6, 0.8], [2.4, 3.2, 0.9], [-2.6, -3.8, 0.8], [1, -6.3, 0.9], [-2.8, 12.4, 0.72], [2.8, 12.4, 0.72], [-2.6, 5.6, 0.9], [1.3, -12.2, 0.72], [-2.8, -10.8, 0.9], [-1.9, -15.2, 0.72], [-3.4, -21, 0.72], [3.4, -21, 0.72], [-3.4, -26, 0.9], [3.4, -26, 0.9], [0, -23.5, 0.72], [2.7, 12.8, 0.8], [-2.7, 12.8, 0.9], [-2.4, -11.2, 0.8], [3.2, -13.8, 0.9], [0, -22.5, 0.9], [-2.3, -27, 0.8], [2.3, -27, 0.8]]
+          }
+        ]
       }
     }
 
