@@ -110,10 +110,26 @@ and lists its `doors`:
 - `back: true`: returns the visitor to the door they came in through (stored with `returnAt` and `yaw` on that door)
 
 Set `keepOrigin: true` when spawn points and doors are given in the model's own metres, so the model isn't
-re-centred. `colliders` (`[x, z, radius]`) keep visitors off plinths and statues.
+re-centred. Interiors can also set `stepUp` (lower, so visitors can't climb onto tables), `checkHeights`
+(`[1.3, 0.55]` also stops them at tables and chairs), `bodyRadius` (narrow aisles) and `edge` (how far in from the
+model's edges they stay; default 2 m). `colliders` (`[x, z, radius]`) keep visitors off plinths and statues.
 
 The Indian Museum and walkthrough models are stored with meshopt compression (`EXT_meshopt_compression`),
 decoded in the browser by `vendor/meshopt_decoder.js` (MIT). Both pages load it through A-Frame's `gltf-model` setting.
+
+## Enter button at an entrance
+
+By default the Enter button floats in the upper right of the screen. A location can instead fix it at an entrance of
+its model with `ar.enterAt` (College Street does, at the Indian Coffee House door):
+
+- `door`: the middle of the doorway, and `button`: where the button stands, both in the model file's own metres
+  (read them off the model in Blender or SketchUp, or from the node names in the GLB)
+- `facingDeg`: which way the entrance faces, as a turn from the model's +z axis
+- `tiltDeg`: how far the button leans back so it reads from above; `heightMeters`: its height on the model
+- `turnToPhone`: 0 keeps it square to the entrance, 1 turns it fully to face the phone
+
+A thin line runs from the button down to the door. The button never gets smaller than about 4% of the screen height,
+so it stays tappable when the model is small on screen.
 
 ## The Enter button
 

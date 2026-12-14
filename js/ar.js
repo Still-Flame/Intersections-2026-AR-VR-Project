@@ -3,6 +3,7 @@
   Each target shows the location's model standing on the floor map, plus an
   "Enter" button that lives in the 3D scene, always faces the camera, and keeps
   itself in the upper-right quadrant of the screen so it never covers the model.
+  A location can instead fix its button at an entrance of the model (ar.enterAt in js/locations.js).
 */
 (function () {
   const THREE = AFRAME.THREE;
@@ -71,7 +72,18 @@
       screenY: { type: "number", default: 0.36 },
       // Button height as a fraction of the screen height.
       screenHeight: { type: "number", default: 0.062 },
-      follow: { type: "number", default: 0.14 } // 0..1, how quickly it catches up
+      follow: { type: "number", default: 0.14 }, // 0..1, how quickly it catches up
+      // Anchored mode (ar.enterAt in locations.js): the button stands at a fixed point of the model, e.g. in front
+      // of an entrance, angled the way the entrance faces, with a thin line down to the door. Points are in the
+      // model file's own metres; facing is the yaw of the entrance's outward direction in the model.
+      anchored: { type: "boolean", default: false },
+      anchor: { type: "vec3" },
+      door: { type: "vec3" },
+      facing: { type: "number", default: 0 },
+      tilt: { type: "number", default: 30 },          // degrees the button leans back, so it reads from above
+      turn: { type: "number", default: 0.35 },        // 0..1, how far it turns from the entrance's angle towards the phone
+      anchorHeight: { type: "number", default: 1 },   // button height in the model's metres
+      minScreenHeight: { type: "number", default: 0.042 } // never smaller than this fraction of the screen, so it stays tappable
     },
 
     init() {
@@ -134,6 +146,7 @@
       const cam = this.el.sceneEl.camera;
       const v = this.v;
       const obj = this.el.object3D;
+      if (this.data.anchored) { this.tickAnchored(cam, v, obj); return; }
 
       // 1. Natural spot: beside the upper part of the model, on the camera's right.
       const model = this.data.model;
@@ -172,6 +185,50 @@
       // 5. Constant on-screen size.
       const worldH = 2 * depth * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * this.data.screenHeight;
       obj.scale.setScalar(worldH / worldScaleOf(parent));
+    },
+
+    tickAnchored(cam, v, obj) {
+      const mesh = this.data.model.getObject3D("mesh");
+      if (!mesh) return;
+      const d = this.data, parent = obj.parent;
+      mesh.updateMatrixWorld();
+      parent.updateMatrixWorld();
+      if (!v.door) { v.door = new THREE.Vector3(); v.n = new THREE.Vector3(); v.qf = new THREE.Quaternion(); v.qc = new THREE.Quaternion(); v.e = new THREE.Euler(0, 0, 0, "YXZ"); v.bottom = new THREE.Vector3(); }
+      // 1. The anchor point and the door, from the model's own metres to the world.
+      v.want.set(d.anchor.x, d.anchor.y, d.anchor.z); mesh.localToWorld(v.want);
+      v.door.set(d.door.x, d.door.y, d.door.z); mesh.localToWorld(v.door);
+      cam.getWorldPosition(v.cam); cam.getWorldDirection(v.fwd);
+      const depth = Math.max(0.05, v.ray.subVectors(v.want, v.cam).dot(v.fwd));
+      // 2. Angled the way the entrance faces, leaning back a little; turned partway towards the phone so it stays
+      //    readable from the side. Seen from behind the building, it turns round so the label isn't mirrored.
+      v.e.set(-THREE.MathUtils.degToRad(d.tilt), THREE.MathUtils.degToRad(d.facing), 0);
+      mesh.getWorldQuaternion(v.qf).multiply(v.q.setFromEuler(v.e));
+      v.n.set(0, 0, 1).applyQuaternion(v.qf);
+      if (v.ray.subVectors(v.cam, v.want).dot(v.n) < 0) v.qf.multiply(v.q.setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI));
+      cam.getWorldQuaternion(v.qc);
+      v.qf.slerp(v.qc, d.turn);
+      // 3. Size: its real size on the model, but never so small it can't be tapped.
+      const minH = 2 * depth * Math.tan(THREE.MathUtils.degToRad(cam.fov) / 2) * d.minScreenHeight;
+      const worldH = Math.max(d.anchorHeight * worldScaleOf(mesh), minH);
+      // 4. Place it.
+      v.local.copy(v.want); parent.worldToLocal(v.local);
+      if (!isFinite(v.local.x + v.local.y + v.local.z)) return;
+      obj.position.copy(v.local);
+      parent.getWorldQuaternion(v.pq).invert();
+      obj.quaternion.copy(v.pq.multiply(v.qf));
+      obj.scale.setScalar(worldH / worldScaleOf(parent));
+      // 5. A thin line from the bottom of the button down to the door.
+      if (!this.line) {
+        const g = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+        this.line = new THREE.Line(g, new THREE.LineBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthTest: false, toneMapped: false }));
+        this.line.renderOrder = 998; this.line.frustumCulled = false;
+        parent.add(this.line);
+      }
+      v.bottom.set(0, -0.5, 0).applyQuaternion(v.qf).multiplyScalar(worldH).add(v.want);
+      parent.worldToLocal(v.bottom); v.door2 = v.door2 || new THREE.Vector3(); v.door2.copy(v.door); parent.worldToLocal(v.door2);
+      const pos = this.line.geometry.attributes.position;
+      pos.setXYZ(0, v.bottom.x, v.bottom.y, v.bottom.z); pos.setXYZ(1, v.door2.x, v.door2.y, v.door2.z); pos.needsUpdate = true;
+      this.placed = true;
     }
   });
 
@@ -308,6 +365,14 @@
   }
   window.EXHIBIT_localBox = localBox;
 
+  // ar.enterAt in locations.js -> billboard-button settings for a button fixed at an entrance
+  function anchoredParams(at) {
+    if (!at) return "";
+    const v3 = (a) => a.join(" ");
+    return `; anchored: true; anchor: ${v3(at.button)}; door: ${v3(at.door)}; facing: ${at.facingDeg || 0}` +
+      (at.tiltDeg != null ? `; tilt: ${at.tiltDeg}` : "") + (at.heightMeters ? `; anchorHeight: ${at.heightMeters}` : "") +
+      (at.turnToPhone != null ? `; turn: ${at.turnToPhone}` : "");
+  }
   function clamp(x, a, b) { return Math.min(b, Math.max(a, x)); }
   function lerp(a, b, t) { return a + (b - a) * t; }
   function worldScaleOf(o) { const s = new THREE.Vector3(); o.getWorldScale(s); return s.y || 1; }
@@ -410,7 +475,7 @@
           <a-entity contact-shadow="size: 1.1; opacity: 0.4"></a-entity>
           <a-entity id="model-${loc.id}" position="${ox} ${oy} ${-oTop}" rotation="0 ${ar.yawDeg || 0} 0"
                     exhibit-model="src: ${ar.model}; placeholder: ${ar.placeholder}; height: ${hUnits}; maxFootprint: ${footUnits}"></a-entity>
-          <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}${printParam}; model: #model-${loc.id}"></a-entity>
+          <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}${printParam}; model: #model-${loc.id}${anchoredParams(ar.enterAt)}"></a-entity>
         </a-entity>`;
       anchor.addEventListener("targetFound", () => showCaption(loc));
       held.addEventListener("hold-released", hideCaption);

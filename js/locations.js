@@ -208,7 +208,7 @@ window.EXHIBIT = {
           }
         ]
       }
-    }
+    },
 
     // Example of the next location:
     // {
@@ -218,7 +218,54 @@ window.EXHIBIT = {
     //   subtitle: "Kolkata",
     //   ar:   { model: "assets/locations/victoria-memorial/model.glb", placeholder: "generic", heightMeters: 0.6, yawDeg: 0, offsetMeters: [0,0,0], enterLabel: "Enter" },
     //   walk: { scene: "assets/locations/victoria-memorial/walk.glb", placeholder: "generic-ground", spawn: [0,0,20], spawnYawDeg: 0, eyeHeight: 1.6, walkSpeed: 3, boundsRadius: 40, sky: "#d8d2c4", fog: { color: "#d8d2c4", near: 40, far: 160 } }
-    // }
+    // },
+    {
+      id: "college-street",
+      targetIndex: 3,
+      name: "Indian Coffee House",
+      subtitle: "College Street, Kolkata",
+      ar: {
+        // Nehal's College Street: the corner building with the Indian Coffee House entrance, the book stalls,
+        // the pavements and the street. About 72 x 45 m; the building is 14 m tall.
+        model: "assets/locations/college-street/college_street_coffee_house.glb",
+        placeholder: "generic",
+        heightMeters: 0.9,
+        maxFootprintMeters: 0.5,    // the whole street corner at 50 cm across; the building stands about 10 cm tall
+        yawDeg: 37,                 // turns the model so College Street runs about 22 degrees east of north, as on the aerial map
+        offsetMeters: [0, 0, 0],
+        enterLabel: "Enter",
+        // The Enter button stands at the Coffee House entrance instead of the upper right of the screen:
+        // out over the pavement in front of the door, angled the way the entrance faces, with a thin line to the door.
+        // Points in the model file's own metres. The entrance faces 50 degrees round from +z (out towards the street).
+        enterAt: {
+          door: [15.4, 1.2, -3.45],       // middle of the doorway (ICH_door_frame)
+          button: [19.9, 2.2, 0.4],       // 6 m out from the door, 2.2 m up, over the pavement and street
+          facingDeg: 50,
+          tiltDeg: 30,
+          heightMeters: 1.6,
+          turnToPhone: 0.6            // 0 keeps it square to the entrance, 1 turns it fully to the phone
+        }
+      },
+      walk: {
+        // Inside the Indian Coffee House: the ground-floor hall with its tables and the balcony above.
+        // Positions are in the model's own metres (the ground-floor tiles are at y = -4.85).
+        scene: "assets/locations/college-street/indian_coffee_house_interior.glb",
+        placeholder: "generic-ground",
+        keepOrigin: true,
+        spawn: [0, -4.85, 1.6],     // in the open space at the front of the hall, looking down the aisles
+        spawnYawDeg: 0,
+        eyeHeight: 1.6,
+        walkSpeed: 1.8,
+        boundsRadius: 30,
+        sky: "#2a2018",
+        lights: { sun: 0.7, hemi: 1.7 },
+        fog: null,
+        stepUp: 0.4,                // low enough that visitors can't step onto the tables
+        checkHeights: [1.3, 0.55],  // stops at walls and at tables and chairs
+        bodyRadius: 0.3,            // the aisles between tables are narrow
+        edge: 0.4                   // keep this close to the model's edges (the default 2 m would cut off the front of the hall)
+      }
+    }
   ]
 };
 

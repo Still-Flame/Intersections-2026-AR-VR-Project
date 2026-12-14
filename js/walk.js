@@ -104,14 +104,17 @@
   // so the arches and decks overhead are never mistaken for the floor.
   function groundAt(x, y, z) {
     if (!ground.mesh) return 0;
-    ray.set(new THREE.Vector3(x, y + STEP_UP, z), DOWN);
-    ray.far = STEP_UP + 50;
+    const up = W.stepUp || STEP_UP;   // a scene can lower this, so visitors can't climb onto tables
+    ray.set(new THREE.Vector3(x, y + up, z), DOWN);
+    ray.far = up + 50;
     const hit = ray.intersectObject(ground.mesh, true)[0];
     return hit ? hit.point.y : null;
   }
 
   // Anything taller than a step in the way (kiosks, legs, walls) stops the visitor.
-  // The check runs at chest height, so low lumps such as the crowd shapes can be walked over.
+  // The check runs at chest height, so low lumps such as the crowd shapes can be walked over. A scene can add
+  // more heights (checkHeights: [1.3, 0.5] also stops visitors at tables and chairs) and a smaller bodyRadius
+  // for narrow aisles.
   const WALL_HEIGHT = 1.3;
   const BODY = 0.45; // how close a visitor can get to a wall, in metres
   const tmpO = new THREE.Vector3();
@@ -122,15 +125,19 @@
     const len = tmpD.length();
     if (len < 1e-6) return false;
     tmpD.divideScalar(len);
-    ray.set(tmpO.set(p.x, p.y + WALL_HEIGHT, p.z), tmpD);
-    ray.far = len + BODY;
-    return ray.intersectObject(ground.mesh, true).length > 0;
+    for (const h of W.checkHeights || [WALL_HEIGHT]) {
+      ray.set(tmpO.set(p.x, p.y + h, p.z), tmpD);
+      ray.far = len + (W.bodyRadius || BODY);
+      if (ray.intersectObject(ground.mesh, true).length > 0) return true;
+    }
+    return false;
   }
 
   function tryMoveTo(p, x, z, radius) {
     if (ground.box) {
-      x = Math.min(ground.box.max.x - EDGE, Math.max(ground.box.min.x + EDGE, x));
-      z = Math.min(ground.box.max.z - EDGE, Math.max(ground.box.min.z + EDGE, z));
+      const edge = W.edge != null ? W.edge : EDGE;   // interiors with their own walls can set a smaller edge
+      x = Math.min(ground.box.max.x - edge, Math.max(ground.box.min.x + edge, x));
+      z = Math.min(ground.box.max.z - edge, Math.max(ground.box.min.z + edge, z));
     } else {
       const r = Math.hypot(x, z);
       if (r > radius) { x *= radius / r; z *= radius / r; }
