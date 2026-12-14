@@ -23,10 +23,12 @@ window.EXHIBIT = {
   // Printed width of each floor target, in metres. Must match the paper, or the models come out the wrong size.
   // The page picks the size from its address: index.html?print=a4 for testing on A4,
   // plain index.html for the exhibit on A3. ?print=0.25 sets any other width in metres.
-  // These widths match the PDFs in assets/targets/print/: each map fills its page apart from a 6 mm margin and a
-  // band of 10% of the page height for its name and credits. Buildings are portrait maps (198 x 255 mm on A4,
-  // 284 x 366 mm on A3). A location with a different page layout sets its own printSizes (see Howrah Bridge).
-  printSizes: { a4: 0.198, a3: 0.284 },
+  // These widths match the PDFs in assets/targets/print/:
+  //   floor_targets_A1.pdf: the exhibit. The four Kolkata maps printed edge to edge on one A1 sheet, then cut
+  //     into four A3 pieces (297 x 420 mm, no margins), one per pedestal. ?print=a3 (the default).
+  //   floor_targets_A4_test.pdf: one map per A4 page, 198 x 280 mm with a 6 mm margin. ?print=a4.
+  // A location with a different page layout sets its own printSizes (see the Eiffel Tower).
+  printSizes: { a4: 0.198, a3: 0.297 },
   defaultPrint: "a3",
 
   // Targets side by side: only one is tracked at a time, which keeps tracking stable.
@@ -36,6 +38,7 @@ window.EXHIBIT = {
     {
       id: "eiffel",
       targetIndex: 0,
+      printSizes: { a4: 0.198, a3: 0.284 },   // not on the A1 sheet: still its own page with a margin and a name band
       name: "Tour Eiffel",
       subtitle: "Paris · proof of concept",
 
@@ -76,7 +79,7 @@ window.EXHIBIT = {
         heightMeters: 0.9,
         maxFootprintMeters: 0.74,   // the 190 m garden sets the size; the hall itself stays about 50 cm long and 22 cm tall
         yawDeg: 80.7,               // the model's long axis runs along z; this turns it east-west, as on the aerial map
-        offsetTarget: [0.006, 0, 0.034], // building centre on the map, as fractions of the map width: 2 m east, 11 m north of centre
+        offsetTarget: [0.0067, 0, 0.037], // building centre on the map, as fractions of the map width (297 m): 2 m east, 11 m north of centre
         enterLabel: "Enter"
       },
       walk: {
@@ -97,7 +100,6 @@ window.EXHIBIT = {
     {
       id: "howrah-bridge",
       targetIndex: 4,
-      printSizes: { a4: 0.283, a3: 0.408 },   // landscape page: 283 x 177 mm on A4, 408 x 255 mm on A3
       name: "Howrah Bridge",
       subtitle: "Kolkata",
       ar: {
@@ -105,7 +107,8 @@ window.EXHIBIT = {
         placeholder: "generic",
         heightMeters: 0.9,
         maxFootprintMeters: 0.75,   // 705 m long and only 85 m high: at 75 cm long it stands about 9 cm tall
-        yawDeg: -16,                // runs along the bridge on the aerial map
+        yawDeg: 74,                 // runs along the bridge on the aerial map. That map is turned a quarter turn
+                                    // anticlockwise to fit its portrait A3 piece (east at the top), so -16 + 90
         offsetMeters: [0, 0, 0],
         enterLabel: "Enter"
       },

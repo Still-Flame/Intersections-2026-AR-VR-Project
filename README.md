@@ -31,8 +31,10 @@ The camera only opens over HTTPS (or on `localhost`).
 ## Eiffel Tower: what's ready
 
 - `assets/targets/targets.mind`: already compiled from `assets/targets/source/00_eiffel_target_compile.jpg`. Scanning works now.
-- `assets/targets/print/floor_targets_A4.pdf` and `floor_targets_A3.pdf`: every map, one per page, ready to print. Each map fills its page apart from a 6 mm margin and a band of 10% of the page height for its name and credits: 198 x 255 mm on A4 and 284 x 366 mm on A3 for the buildings, and landscape 283 x 177 mm (A4) / 408 x 255 mm (A3) for Howrah Bridge. Print at 100% / actual size on matte paper, and check the 100 mm bar on each page with a ruler.
-- **Print size:** the AR page must know how big the maps are, or the models come out the wrong size. Open `index.html?print=a4` when testing with A4 prints. Plain `index.html` assumes A3, for the exhibit. The sizes are `printSizes` in `js/locations.js`; a location with its own page layout (Howrah Bridge) sets its own `printSizes`.
+- `assets/targets/print/floor_targets_A1.pdf`: **the exhibit print.** All four Kolkata maps on one A1 sheet (594 x 841 mm), edge to edge with no margins or white space, to be cut along the centre lines into four A3 pieces (297 x 420 mm), one per pedestal: Victoria Memorial top left, Indian Museum top right, College Street bottom left, Howrah Bridge bottom right. Howrah Bridge runs east-west, so its map is turned a quarter turn anticlockwise to fit its piece (east at the top). Print at 100% / actual size on matte paper, full bleed. The sheet has no room for credits, so put the imagery credit (Esri, Maxar, Earthstar Geographics) on the exhibit's label or wall text.
+- `assets/targets/print/floor_targets_A4_test.pdf`: one map per A4 page (198 x 280 mm, 6 mm margin) for testing, the Eiffel Tower included.
+- `assets/targets/make_targets_a1.py` builds both PDFs and the print and compile images from the top-down photos in `reference-images/`. The older `floor_targets_A3.pdf` and `floor_targets_A4.pdf` no longer match `targets.mind` and can be deleted.
+- **Print size:** the AR page must know how big the maps are, or the models come out the wrong size. Plain `index.html` assumes the A3 pieces cut from the A1 sheet (each map 297 mm wide). Open `index.html?print=a4` when testing with the A4 test pages. The sizes are `printSizes` in `js/locations.js`; the Eiffel Tower, which isn't on the A1 sheet, keeps its own.
 - Placeholder tower and esplanade: drawn until you drop in `assets/locations/eiffel/model.glb` and `walk.glb`.
 
 ## Making the models in Tripo
@@ -94,7 +96,7 @@ Set `spawn` (where visitors start, in metres) in `js/locations.js`. Model file n
 
 - `heightMeters` is how tall the model stands. At 0.8 to 0.9 m it rises to around hip height, so a standing visitor sees it from above and only needs to lean in for detail.
 - `maxFootprintMeters` caps the width of the base so it doesn't spread onto the next map. When the two conflict, the cap wins. A wide, low building like the Victoria Memorial will be limited by footprint, not height.
-- Space the printed maps at least one map-width apart. Only one target is tracked at a time (`maxTrack: 1`), which keeps the model steady.
+- Each map stands on its own pedestal. Only one target is tracked at a time (`maxTrack: 1`), which keeps the model steady. The models are larger than their A3 piece and overhang its edges.
 
 ## Walkthroughs with more than one scene
 
