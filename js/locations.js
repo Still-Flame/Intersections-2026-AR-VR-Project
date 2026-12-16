@@ -83,18 +83,24 @@ window.EXHIBIT = {
         enterLabel: "Enter"
       },
       walk: {
-        // The Queen's Hall interior is being modelled separately. Until its file is saved at this path,
-        // the walkthrough shows the plain placeholder ground; once the file is there it loads on its own.
+        // Lakshmi's interior: the round hall under the main dome, with the statue of Queen Victoria in the centre,
+        // 16 columns, the balcony and the dome paintings. 29.6 m across, 40 m to the top of the dome, floor at y = 0,
+        // statue at the centre. Positions below are in the model's own metres.
         scene: "assets/locations/victoria-memorial/queens_hall_interior.glb",
         placeholder: "generic-ground",
-        scaleToMeters: null,        // set this if the interior isn't exported in metres
-        spawn: [0, 0, 40],          // placeholder start; move it to the hall entrance once the interior arrives
+        keepOrigin: true,
+        spawn: [0, 0, 10.5],        // inside the south arch, facing the statue
         spawnYawDeg: 0,
         eyeHeight: 1.6,
-        walkSpeed: 3,
-        boundsRadius: 60,
-        sky: "#cfd8dc",
-        fog: { color: "#cfd8dc", near: 80, far: 300 }
+        walkSpeed: 2.2,
+        boundsRadius: 20,
+        sky: "#2a241d",
+        lights: { sun: 0.8, hemi: 1.6 },
+        fog: null,
+        stepUp: 0.4,                // can't climb onto the statue's base
+        checkHeights: [1.3, 0.7],   // stops at the rope barriers as well as walls and people
+        bodyRadius: 0.35,
+        edge: 0.4
       }
     },
     {
