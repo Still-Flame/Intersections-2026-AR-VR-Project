@@ -11,7 +11,8 @@
   2. Compile ALL target images together with tools/compile-targets.html
      (or the MindAR compiler: https://hiukim.github.io/mind-ar-js-doc/tools/compile)
      and save the result as assets/targets/targets.mind.
-     The position of a location in that compile list is its targetIndex.
+     The position of a location in that compile list is its targetIndex, counted from 0.
+     Current order: 0 Victoria Memorial, 1 Indian Museum, 2 College Street, 3 Howrah Bridge.
 
   3. Add an entry below.
 */
@@ -37,7 +38,8 @@ window.EXHIBIT = {
   locations: [
     {
       id: "eiffel",
-      targetIndex: 0,
+      // Not in the exhibit: no targetIndex, so the AR page skips it and doesn't download its model.
+      // Its walkthrough still opens at walk.html?loc=eiffel.
       printSizes: { a4: 0.198, a3: 0.284 },   // not on the A1 sheet: still its own page with a margin and a name band
       name: "Tour Eiffel",
       subtitle: "Paris · proof of concept",
@@ -68,7 +70,7 @@ window.EXHIBIT = {
 
     {
       id: "victoria-memorial",
-      targetIndex: 1,
+      targetIndex: 0,
       name: "Victoria Memorial Hall",
       subtitle: "Kolkata",
       ar: {
@@ -105,7 +107,7 @@ window.EXHIBIT = {
     },
     {
       id: "howrah-bridge",
-      targetIndex: 4,
+      targetIndex: 3,
       name: "Howrah Bridge",
       subtitle: "Kolkata",
       ar: {
@@ -139,7 +141,7 @@ window.EXHIBIT = {
     },
     {
       id: "indian-museum",
-      targetIndex: 2,
+      targetIndex: 1,
       name: "Indian Museum",
       subtitle: "Kolkata",
       ar: {
@@ -219,7 +221,7 @@ window.EXHIBIT = {
     // Example of the next location:
     // {
     //   id: "victoria-memorial",
-    //   targetIndex: 1,
+    //   targetIndex: 0,
     //   name: "Victoria Memorial",
     //   subtitle: "Kolkata",
     //   ar:   { model: "assets/locations/victoria-memorial/model.glb", placeholder: "generic", heightMeters: 0.6, yawDeg: 0, offsetMeters: [0,0,0], enterLabel: "Enter" },
@@ -227,7 +229,7 @@ window.EXHIBIT = {
     // },
     {
       id: "college-street",
-      targetIndex: 3,
+      targetIndex: 2,
       name: "Indian Coffee House",
       subtitle: "College Street, Kolkata",
       ar: {

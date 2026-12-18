@@ -12,6 +12,27 @@
   const BUTTON_ASPECT = 2.6; // width / height of the Enter button
 
   /* ------------------------------------------------------------------ */
+  /* ModelQueue: downloads the models one at a time instead of all at once */
+  /* ------------------------------------------------------------------ */
+  // All at once, the models (about 18 MB together) share the connection and each one takes as long as the whole
+  // lot. One at a time, the first is ready quickly and the rest follow in order. When a map is found whose model
+  // hasn't started yet, that model goes to the front of the queue.
+  const ModelQueue = {
+    waiting: [], busy: null,
+    add(m) { this.waiting.push(m); this.next(); },
+    first(m) {
+      const i = this.waiting.indexOf(m);
+      if (i > 0) { this.waiting.splice(i, 1); this.waiting.unshift(m); }
+    },
+    done(m) { if (this.busy === m) { this.busy = null; this.next(); } },
+    next() {
+      if (this.busy || !this.waiting.length) return;
+      this.busy = this.waiting.shift();
+      this.busy.load();
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
   /* exhibit-model: loads a .glb (or a placeholder) and sizes it          */
   /* ------------------------------------------------------------------ */
   AFRAME.registerComponent("exhibit-model", {
@@ -23,11 +44,16 @@
     },
 
     init() {
-      this.el.addEventListener("model-loaded", () => this.fit(this.el.getObject3D("mesh")));
-      this.el.addEventListener("model-error", () => this.usePlaceholder());
+      this.el.addEventListener("model-loaded", () => { this.fit(this.el.getObject3D("mesh")); ModelQueue.done(this); });
+      this.el.addEventListener("model-error", () => { this.usePlaceholder(); ModelQueue.done(this); });
+      ModelQueue.add(this);
+    },
+
+    // Called by ModelQueue when it's this model's turn to download.
+    load() {
       fileExists(this.data.src).then((ok) => {
         if (ok) this.el.setAttribute("gltf-model", this.data.src);
-        else this.usePlaceholder();
+        else { this.usePlaceholder(); ModelQueue.done(this); }
       });
     },
 
@@ -266,7 +292,7 @@
   AFRAME.registerComponent("world-hold", {
     schema: {
       anchor: { type: "selector" },
-      holdSeconds: { type: "number", default: 60 }, // give up holding after this long without seeing the map
+      holdSeconds: { type: "number", default: 4 },  // give up holding after this long without seeing the map, so the next map takes over quickly
       follow: { type: "number", default: 0.5 }      // smoothing while tracked (1 = no smoothing)
     },
     init() {
@@ -452,6 +478,7 @@
     const printParam = print ? `&print=${encodeURIComponent(print)}` : "";
 
     for (const loc of CFG.locations) {
+      if (loc.targetIndex == null) continue; // not in the exhibit (e.g. the Eiffel test)
       const ar = loc.ar;
       const upm = 1 / CFG.targetWidthFor(loc);   // MindAR: this map's printed width = 1 unit
       const hUnits = ar.heightMeters * upm;
@@ -477,8 +504,12 @@
                     exhibit-model="src: ${ar.model}; placeholder: ${ar.placeholder}; height: ${hUnits}; maxFootprint: ${footUnits}"></a-entity>
           <a-entity billboard-button="label: ${ar.enterLabel || "Enter"}; href: walk.html?loc=${encodeURIComponent(loc.id)}${printParam}; model: #model-${loc.id}${anchoredParams(ar.enterAt)}"></a-entity>
         </a-entity>`;
-      anchor.addEventListener("targetFound", () => showCaption(loc));
-      held.addEventListener("hold-released", hideCaption);
+      anchor.addEventListener("targetFound", () => {
+        showCaption(loc);
+        const m = held.querySelector("[exhibit-model]");
+        if (m && m.components["exhibit-model"]) ModelQueue.first(m.components["exhibit-model"]);
+      });
+      held.addEventListener("hold-released", () => hideCaption(loc));
       scene.appendChild(held);
     }
     document.body.appendChild(scene);
@@ -500,11 +531,19 @@
   }
 
   const caption = () => document.getElementById("caption");
+  let captionFor = null;
   function showCaption(loc) {
+    captionFor = loc.id;
     caption().innerHTML = `${loc.name}<small>${loc.subtitle || ""}</small>`;
     caption().classList.add("show");
   }
-  function hideCaption() { caption().classList.remove("show"); }
+  // Only hide the caption if it still belongs to the model being let go: when the visitor moves to the next map,
+  // the old model is released just after the new caption is shown.
+  function hideCaption(loc) {
+    if (captionFor !== loc.id) return;
+    captionFor = null;
+    caption().classList.remove("show");
+  }
 
   /* ------------------------------------------------------------------ */
   /* start-up checks: say what went wrong instead of hanging on "Opening" */
